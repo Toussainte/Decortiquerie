@@ -1,0 +1,16 @@
+{
+  "name": "Gestion Décortiquerie — Cédric",
+  "short_name": "Décortiquerie",
+  "description": "Carnet de transactions pour la gestion d'une décortiquerie (vola / vary).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6EC",
+  "theme_color": "#123D33",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
