@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Décortiquerie — Cédric</title>
+<meta name="theme-color" content="#123D33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Décortiquerie">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FAF6EC;
+    --surface:#FFFFFF;
+    --ink:#2B2620;
+    --muted:#8C8272;
+    --line:#E8E0CB;
+    --paddy:#1E6F5C;
+    --paddy-dark:#123D33;
+    --paddy-tint:#EAF5EF;
+    --grain:#E8A33D;
+    --grain-tint:#FBF1DF;
+    --terracotta:#B84B32;
+    --terracotta-tint:#F7E9E4;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif; overscroll-behavior-y:none;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .display{font-family:'Fraunces',serif;}
+
+  #app{display:flex; flex-direction:column; height:100vh; height:100dvh; max-width:520px; margin:0 auto;
+       position:relative; background:var(--bg);}
+
+  /* ---------- HEADER ---------- */
+  header.topbar{
+    padding: calc(14px + var(--safe-t)) 18px 14px;
+    background:var(--paddy-dark);
+    color:#fff;
+    display:flex; align-items:center; justify-content:space-between;
+    position:relative; overflow:hidden;
+  }
+  header.topbar::after{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:6px;
+    background: repeating-linear-gradient(115deg, var(--grain) 0 10px, transparent 10px 20px);
+    opacity:.55;
+  }
+  .topbar-title{display:flex; flex-direction:column; gap:2px;}
+  .topbar-title .name{font-family:'Fraunces',serif; font-weight:600; font-size:1.28rem; letter-spacing:.2px;}
+  .topbar-title .date{font-size:.72rem; color:#BFE0D5; text-transform:capitalize;}
+  .icon-btn{
+    width:38px; height:38px; border-radius:50%; border:none;
+    background:rgba(255,255,255,.12); color:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:1.05rem; cursor:pointer; margin-left:8px;
+  }
+  .icon-btn:active{background:rgba(255,255,255,.25);}
+  .topbar-actions{display:flex;}
+
+  /* ---------- LEDGER ---------- */
+  main{flex:1; overflow-y:auto; padding: 14px 14px 190px;}
+  .empty-state{
+    margin-top:14vh; text-align:center; color:var(--muted); padding:0 30px;
+  }
+  .empty-state .glyph{font-size:2.4rem; margin-bottom:10px;}
+  .empty-state .display{font-size:1.1rem; color:var(--ink); margin-bottom:6px;}
+
+  .ledger-card{
+    background:var(--surface); border:1px solid var(--line); border-radius:16px;
+    position:relative; margin-bottom:10px; overflow:hidden;
+    box-shadow:0 1px 2px rgba(43,38,32,.04);
+  }
+  .ledger-card::before{ /* torn receipt edge */
+    content:""; position:absolute; top:0; left:0; right:0; height:8px;
+    background-image: radial-gradient(circle at 8px 0, transparent 7px, var(--bg) 7.5px);
+    background-size:16px 16px; background-repeat:repeat-x;
+    background-position:0 -4px;
+  }
+  .ledger-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:13px 16px; cursor:pointer; transition:background .15s;
+  }
+  .ledger-row.riz{background:var(--grain-tint);}
+  .ledger-row.argent{background:var(--paddy-tint);}
+  .ledger-row.selected{outline:2px solid var(--terracotta); outline-offset:-2px;}
+  .ledger-left{display:flex; flex-direction:column; gap:2px; min-width:0;}
+  .ledger-client{font-weight:600; font-size:.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .ledger-meta{font-size:.72rem; color:var(--muted);}
+  .ledger-leader{flex:1; border-bottom:1.5px dotted var(--line); margin:0 6px; height:1px; align-self:flex-end; margin-bottom:6px;}
+  .ledger-right{display:flex; align-items:center; gap:10px; flex-shrink:0;}
+  .ledger-amount{font-weight:600; font-size:.95rem; white-space:nowrap;}
+  .ledger-row.argent .ledger-amount{color:var(--paddy-dark);}
+  .ledger-row.riz .ledger-amount{color:#8A5A16;}
+  .tag-pill{font-size:.62rem; padding:2px 7px; border-radius:20px; font-weight:600; letter-spacing:.3px;}
+  .tag-pill.argent{background:var(--paddy); color:#fff;}
+  .tag-pill.riz{background:var(--grain); color:#fff;}
+  .status-pill{
+    font-size:.62rem; padding:3px 8px; border-radius:20px; font-weight:600; letter-spacing:.2px;
+    border:1.5px solid transparent; cursor:pointer; white-space:nowrap;
+  }
+  .status-pill.paye{background:var(--paddy-tint); color:var(--paddy-dark); border-color:var(--paddy);}
+  .status-pill.impaye{background:var(--terracotta-tint); color:var(--terracotta); border-color:var(--terracotta);}
+  .filter-bar{display:flex; gap:8px; margin-bottom:12px; overflow-x:auto; padding-bottom:2px;}
+  .filter-chip{
+    flex-shrink:0; border:1.5px solid var(--line); background:var(--surface); color:var(--muted);
+    font-family:'Inter'; font-weight:600; font-size:.78rem; padding:7px 14px; border-radius:20px; cursor:pointer;
+  }
+  .filter-chip.active{background:var(--paddy-dark); color:#fff; border-color:var(--paddy-dark);}
+  .del-btn{
+    display:none; width:30px; height:30px; border-radius:50%; border:none;
+    background:var(--terracotta); color:#fff; align-items:center; justify-content:center; font-size:.85rem;
+  }
+  .ledger-row.selected .del-btn{display:flex;}
+  .ledger-row + .ledger-row{border-top:1px dashed var(--line);}
+
+  /* ---------- STATS BAR ---------- */
+  .stats-bar{
+    position:fixed; left:0; right:0; bottom:0; max-width:520px; margin:0 auto;
+    background:var(--surface); border-top:1px solid var(--line);
+    padding: 10px 16px calc(14px + var(--safe-b));
+    box-shadow:0 -4px 14px rgba(43,38,32,.06);
+  }
+  .stats-row{display:flex; justify-content:space-between; margin-bottom:10px;}
+  .stat{text-align:center; flex:1;}
+  .stat .label{font-size:.63rem; color:var(--muted); text-transform:uppercase; letter-spacing:.4px;}
+  .stat .value{font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:.92rem; margin-top:2px;}
+  .stats-actions{display:flex; gap:10px;}
+  .btn{
+    border:none; border-radius:13px; font-family:'Inter'; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .btn-primary{background:var(--paddy); color:#fff; flex:1; padding:14px; font-size:.95rem;}
+  .btn-primary:active{background:var(--paddy-dark);}
+  .btn-ghost{background:var(--bg); color:var(--ink); border:1px solid var(--line); padding:14px 16px;}
+
+  /* ---------- SHEETS ---------- */
+  .backdrop{
+    position:fixed; inset:0; background:rgba(20,20,15,.4); opacity:0; pointer-events:none;
+    transition:opacity .2s; z-index:20;
+  }
+  .backdrop.open{opacity:1; pointer-events:auto;}
+  .sheet{
+    position:fixed; left:0; right:0; bottom:0; max-width:520px; margin:0 auto;
+    background:var(--surface); border-radius:22px 22px 0 0; z-index:21;
+    padding: 10px 20px calc(20px + var(--safe-b));
+    transform:translateY(105%); transition:transform .28s cubic-bezier(.32,.72,0,1);
+    max-height:88vh; overflow-y:auto;
+  }
+  .sheet.open{transform:translateY(0);}
+  .sheet-handle{width:38px; height:4px; border-radius:3px; background:var(--line); margin:6px auto 14px;}
+  .sheet h2{font-family:'Fraunces',serif; font-size:1.15rem; margin:0 0 16px; font-weight:600;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:6px;}
+  .field input{
+    width:100%; padding:13px 14px; border-radius:12px; border:1.5px solid var(--line);
+    font-size:1rem; font-family:'IBM Plex Mono',monospace; background:var(--bg); color:var(--ink);
+  }
+  .field input:focus{outline:none; border-color:var(--paddy);}
+  .field input.text{font-family:'Inter';}
+  .segmented{display:flex; border:1.5px solid var(--line); border-radius:12px; overflow:hidden;}
+  .segmented button{
+    flex:1; border:none; background:var(--surface); padding:12px 6px; font-family:'Inter'; font-weight:600;
+    font-size:.85rem; color:var(--muted); cursor:pointer; border-right:1.5px solid var(--line);
+  }
+  .segmented button:last-child{border-right:none;}
+  .segmented button.active{background:var(--paddy); color:#fff;}
+  .segmented.gold button.active{background:var(--grain); color:#fff;}
+  .row2{display:flex; gap:12px;}
+  .row2 > div{flex:1;}
+  .menu-list{display:flex; flex-direction:column; gap:2px;}
+  .menu-item{
+    display:flex; align-items:center; gap:12px; padding:14px 8px; border-radius:12px; border:none;
+    background:none; font-family:'Inter'; font-size:.95rem; color:var(--ink); text-align:left; cursor:pointer;
+  }
+  .menu-item:active{background:var(--bg);}
+  .menu-item.danger{color:var(--terracotta);}
+  .menu-item .glyph{font-size:1.1rem; width:22px; text-align:center;}
+
+  .fab{
+    position:fixed; right:20px; bottom:0; max-width:520px;
+    transform: translateY(-104px);
+    width:58px; height:58px; border-radius:50%; border:none;
+    background:var(--grain); color:#fff; font-size:1.6rem; font-weight:600;
+    box-shadow:0 6px 18px rgba(232,163,61,.45); cursor:pointer; z-index:15;
+  }
+  .fab:active{background:#CE8A2C;}
+
+  ::selection{background:var(--grain-tint);}
+  @media (prefers-reduced-motion: reduce){ .sheet, .backdrop{transition:none;} }
+
+  /* ---------- BILAN ---------- */
+  .bilan-date{color:var(--muted); font-size:.78rem; margin-top:-10px; margin-bottom:18px; text-transform:capitalize;}
+  .bilan-hero{
+    background:var(--paddy-dark); color:#fff; border-radius:18px; padding:22px 20px;
+    text-align:center; margin-bottom:16px; position:relative; overflow:hidden;
+  }
+  .bilan-hero::after{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:5px;
+    background: repeating-linear-gradient(115deg, var(--grain) 0 10px, transparent 10px 20px);
+    opacity:.55;
+  }
+  .bilan-hero-label{font-size:.7rem; text-transform:uppercase; letter-spacing:.5px; color:#BFE0D5;}
+  .bilan-hero-value{font-size:2.1rem; font-weight:600; margin:6px 0 2px;}
+  .bilan-hero-sub{font-size:.78rem; color:#BFE0D5;}
+
+  .bilan-split{margin-bottom:18px;}
+  .bilan-bar{display:flex; height:12px; border-radius:8px; overflow:hidden; background:var(--line);}
+  .bilan-bar-vola{background:var(--paddy); height:100%;}
+  .bilan-bar-vary{background:var(--grain); height:100%;}
+  .bilan-legend{display:flex; justify-content:space-between; margin-top:8px; font-size:.76rem; color:var(--muted);}
+  .bilan-legend .dot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px;}
+  .bilan-legend .dot.vola{background:var(--paddy);}
+  .bilan-legend .dot.vary{background:var(--grain);}
+
+  .bilan-cards{display:flex; gap:12px; margin-bottom:16px;}
+  .bilan-card{flex:1; border-radius:14px; padding:14px; border:1px solid var(--line);}
+  .bilan-card.vola{background:var(--paddy-tint);}
+  .bilan-card.riz{background:var(--grain-tint);}
+  .bilan-card-label{font-size:.74rem; color:var(--ink); font-weight:600; margin-bottom:6px;}
+  .bilan-card-value{font-size:1.15rem; font-weight:600;}
+  .bilan-card.vola .bilan-card-value{color:var(--paddy-dark);}
+  .bilan-card.riz .bilan-card-value{color:#8A5A16;}
+  .bilan-card-sub{font-size:.7rem; color:var(--muted); margin-top:3px;}
+
+  .bilan-extra{border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); padding:10px 0; margin-bottom:18px;}
+  .bilan-extra-row{display:flex; justify-content:space-between; padding:6px 0; font-size:.85rem;}
+  .bilan-extra-row span:first-child{color:var(--muted);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="topbar-title">
+      <span class="name">🌾 Décortiquerie</span>
+      <span class="date" id="dateLabel"></span>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btnSettings" aria-label="Paramètres">⚙️</button>
+      <button class="icon-btn" id="btnMenu" aria-label="Menu">⋮</button>
+    </div>
+  </header>
+
+  <main id="ledgerWrap">
+    <div class="filter-bar" id="filterBar">
+      <button class="filter-chip active" data-f="tous">Tout</button>
+      <button class="filter-chip" data-f="paye">✅ Payé</button>
+      <button class="filter-chip" data-f="impaye">⏳ Non payé</button>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <div class="glyph">🌾</div>
+      <div class="display">Le carnet du jour est vide</div>
+      <div>Appuie sur le bouton doré pour enregistrer une première transaction.</div>
+    </div>
+    <div id="ledger"></div>
+  </main>
+
+  <div class="stats-bar">
+    <div class="stats-row">
+      <div class="stat"><div class="label">Opérations</div><div class="value" id="statCount">0</div></div>
+      <div class="stat"><div class="label">Masse</div><div class="value" id="statMasse">0,0 kg</div></div>
+      <div class="stat"><div class="label">Vola</div><div class="value" id="statVola">0 Ar</div></div>
+      <div class="stat"><div class="label">Vary</div><div class="value" id="statVary">0,0 kapoka</div></div>
+    </div>
+    <div class="stats-actions">
+      <button class="btn btn-ghost" id="btnBilan">📊 Bilan</button>
+      <button class="btn btn-primary" id="btnAddInline">＋ Nouvelle transaction</button>
+    </div>
+  </div>
+
+  <button class="fab" id="btnFab" aria-label="Ajouter une transaction">＋</button>
+
+  <!-- Backdrop commun -->
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- SHEET: Nouvelle transaction -->
+  <div class="sheet" id="sheetNew">
+    <div class="sheet-handle"></div>
+    <h2>Nouvelle transaction</h2>
+
+    <div class="field">
+      <label>Client (optionnel)</label>
+      <input type="text" class="text" id="inClient" placeholder="Ex : Rakoto">
+    </div>
+    <div class="field">
+      <label>Masse (kg)</label>
+      <input type="number" inputmode="decimal" step="0.1" min="0" id="inMasse" placeholder="0,0">
+    </div>
+
+    <div class="field">
+      <label>Mode de paiement</label>
+      <div class="segmented" id="segPaiement">
+        <button data-val="argent" class="active">💰 Argent (Vola)</button>
+        <button data-val="riz">🌾 Riz (Vary)</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Tarif (Dila)</label>
+      <div class="segmented gold" id="segTarif">
+        <button data-val="avec" class="active" id="lblAvecDila">Avec dila</button>
+        <button data-val="sans" id="lblSansDila">Sans dila</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Statut du paiement</label>
+      <div class="segmented" id="segStatut">
+        <button data-val="paye" class="active">✅ Payé</button>
+        <button data-val="impaye">⏳ Non payé</button>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btnConfirmAdd" style="width:100%; padding:16px;">
+      ✔ Ajouter au carnet
+    </button>
+  </div>
+
+  <!-- SHEET: Paramètres -->
+  <div class="sheet" id="sheetSettings">
+    <div class="sheet-handle"></div>
+    <h2>Tarifs</h2>
+    <div class="row2">
+      <div class="field">
+        <label>Avec dila (Ar/kg)</label>
+        <input type="number" inputmode="decimal" id="setPrix1">
+      </div>
+      <div class="field">
+        <label>Sans dila (Ar/kg)</label>
+        <input type="number" inputmode="decimal" id="setPrix2">
+      </div>
+    </div>
+    <div class="field">
+      <label>Prix du riz — conversion vary (Ar/kapoka)</label>
+      <input type="number" inputmode="decimal" id="setPrixRiz">
+    </div>
+    <button class="btn btn-primary" id="btnSaveSettings" style="width:100%; padding:16px;">
+      Enregistrer les tarifs
+    </button>
+  </div>
+
+  <!-- SHEET: Menu -->
+  <div class="sheet" id="sheetMenu">
+    <div class="sheet-handle"></div>
+    <h2>Menu</h2>
+    <div class="menu-list">
+      <button class="menu-item" id="menuExport"><span class="glyph">⬇️</span> Exporter en CSV</button>
+      <button class="menu-item danger" id="menuReset"><span class="glyph">🗑️</span> Réinitialiser la session</button>
+    </div>
+  </div>
+
+  <!-- SHEET: Bilan -->
+  <div class="sheet" id="sheetBilan">
+    <div class="sheet-handle"></div>
+    <h2>Bilan du jour</h2>
+    <div class="bilan-date" id="bilanDate"></div>
+
+    <div class="bilan-hero">
+      <div class="bilan-hero-label">Masse totale traitée</div>
+      <div class="bilan-hero-value display" id="bilanMasse">0,0 kg</div>
+      <div class="bilan-hero-sub" id="bilanCount">0 opération</div>
+    </div>
+
+    <div class="bilan-split">
+      <div class="bilan-bar">
+        <div class="bilan-bar-vola" id="bilanBarVola" style="width:50%"></div>
+        <div class="bilan-bar-vary" id="bilanBarVary" style="width:50%"></div>
+      </div>
+      <div class="bilan-legend">
+        <span><i class="dot vola"></i>Vola <span id="bilanPctVola">0%</span></span>
+        <span>Vary <span id="bilanPctVary">0%</span><i class="dot vary" style="margin-left:6px;"></i></span>
+      </div>
+    </div>
+
+    <div class="bilan-cards">
+      <div class="bilan-card vola">
+        <div class="bilan-card-label">💰 Vola (argent)</div>
+        <div class="bilan-card-value mono" id="bilanVola">0 Ar</div>
+        <div class="bilan-card-sub" id="bilanVolaCount">0 transaction</div>
+      </div>
+      <div class="bilan-card riz">
+        <div class="bilan-card-label">🌾 Vary (riz)</div>
+        <div class="bilan-card-value mono" id="bilanVary">0,0 kg</div>
+        <div class="bilan-card-sub" id="bilanVaryCount">0 transaction</div>
+      </div>
+    </div>
+
+    <div class="bilan-extra">
+      <div class="bilan-extra-row"><span>Clients distincts</span><span class="mono" id="bilanClients">0</span></div>
+      <div class="bilan-extra-row"><span>Masse moyenne / opération</span><span class="mono" id="bilanAvg">0,0 kg</span></div>
+      <div class="bilan-extra-row"><span>Première · dernière opération</span><span class="mono" id="bilanRange">—</span></div>
+      <div class="bilan-extra-row"><span>⏳ Transactions non payées</span><span class="mono" id="bilanImpayeCount">0</span></div>
+      <div class="bilan-extra-row"><span>⏳ Valeur due (non payé)</span><span class="mono" id="bilanImpayeValeur">0 Ar</span></div>
+    </div>
+
+    <button class="btn btn-primary" id="btnBilanExport" style="width:100%; padding:16px;">⬇️ Exporter en CSV</button>
+    <button class="btn btn-ghost" id="btnBilanClose" style="width:100%; padding:14px; margin-top:10px;">Fermer</button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ------------------------------------------------------------------
+  // ÉTAT (en mémoire — voir note sur la persistance dans le message)
+  // ------------------------------------------------------------------
+  const state = {
+    prix1: 200, prix2: 150, prixRiz: 450,
+    nextId: 1,
+    transactions: [], // {id, heure, client, masse, mode, tarif, montantAr, vary, paye}
+    selectedId: null,
+    filter: "tous", // "tous" | "paye" | "impaye"
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const ledgerEl = $("#ledger");
+  const emptyState = $("#emptyState");
+
+  // Date du jour, en français
+  const jours = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+  const mois = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+  function todayLabel(){
+    const d = new Date();
+    return `${jours[d.getDay()]} ${d.getDate()} ${mois[d.getMonth()]}`;
+  }
+  $("#dateLabel").textContent = todayLabel();
+
+  function fmtAr(v){
+    return Math.round(v).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g," ") + " Ar";
+  }
+  function fmtKg(v){
+    return v.toLocaleString("fr-FR", {minimumFractionDigits:1, maximumFractionDigits:1}) + " kg";
+  }
+  function fmtKapoka(v){
+    return v.toLocaleString("fr-FR", {minimumFractionDigits:1, maximumFractionDigits:1}) + " kapoka";
+  }
+
+  // ------------------------------------------------------------------
+  // SHEETS génériques
+  // ------------------------------------------------------------------
+  const backdrop = $("#backdrop");
+  const sheets = { new: $("#sheetNew"), settings: $("#sheetSettings"), menu: $("#sheetMenu"), bilan: $("#sheetBilan") };
+  let openSheet = null;
+
+  function openSheetByName(name){
+    closeAllSheets();
+    sheets[name].classList.add("open");
+    backdrop.classList.add("open");
+    openSheet = name;
+  }
+  function closeAllSheets(){
+    Object.values(sheets).forEach(s => s.classList.remove("open"));
+    backdrop.classList.remove("open");
+    openSheet = null;
+  }
+  backdrop.addEventListener("click", closeAllSheets);
+
+  $("#btnFab").addEventListener("click", () => openSheetByName("new"));
+  $("#btnAddInline").addEventListener("click", () => openSheetByName("new"));
+  $("#btnSettings").addEventListener("click", () => {
+    $("#setPrix1").value = state.prix1;
+    $("#setPrix2").value = state.prix2;
+    $("#setPrixRiz").value = state.prixRiz;
+    openSheetByName("settings");
+  });
+  $("#btnMenu").addEventListener("click", () => openSheetByName("menu"));
+
+  // ------------------------------------------------------------------
+  // Segmented controls
+  // ------------------------------------------------------------------
+  function wireSegmented(containerSel){
+    const el = document.querySelector(containerSel);
+    el.querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        el.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+  }
+  wireSegmented("#segPaiement");
+  wireSegmented("#segTarif");
+  wireSegmented("#segStatut");
+
+  function segValue(containerSel){
+    return document.querySelector(containerSel + " button.active").dataset.val;
+  }
+
+  document.querySelectorAll("#filterBar .filter-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#filterBar .filter-chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      state.filter = chip.dataset.f;
+      render();
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Ajout d'une transaction
+  // ------------------------------------------------------------------
+  $("#btnConfirmAdd").addEventListener("click", () => {
+    const masseRaw = $("#inMasse").value.replace(",", ".").trim();
+    const masse = parseFloat(masseRaw);
+    if (!masseRaw || isNaN(masse) || masse <= 0){
+      $("#inMasse").focus();
+      $("#inMasse").style.borderColor = "var(--terracotta)";
+      setTimeout(() => { $("#inMasse").style.borderColor = ""; }, 900);
+      return;
+    }
+
+    const client = $("#inClient").value.trim() || "—";
+    const mode = segValue("#segPaiement");       // "argent" | "riz"
+    const tarif = segValue("#segTarif");          // "avec" | "sans"
+    const paye = segValue("#segStatut") === "paye";
+    const prixUnitaire = tarif === "avec" ? state.prix1 : state.prix2;
+    const montantAr = prixUnitaire * masse;
+    const vary = mode === "riz" ? montantAr / state.prixRiz : 0;
+
+    const now = new Date();
+    const heure = now.toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+
+    state.transactions.push({
+      id: state.nextId++, heure, client, masse, mode, tarif, montantAr, vary, paye,
+    });
+
+    $("#inMasse").value = "";
+    $("#inClient").value = "";
+    closeAllSheets();
+    render();
+  });
+
+  // ------------------------------------------------------------------
+  // Réglages tarifs
+  // ------------------------------------------------------------------
+  $("#btnSaveSettings").addEventListener("click", () => {
+    const p1 = parseFloat($("#setPrix1").value);
+    const p2 = parseFloat($("#setPrix2").value);
+    const pr = parseFloat($("#setPrixRiz").value);
+    if ([p1,p2,pr].some(v => isNaN(v) || v <= 0)){
+      alert("Merci d'entrer des nombres positifs valides.");
+      return;
+    }
+    state.prix1 = p1; state.prix2 = p2; state.prixRiz = pr;
+    $("#lblAvecDila").textContent = `Avec dila`;
+    updateTarifLabels();
+    closeAllSheets();
+  });
+
+  function updateTarifLabels(){
+    document.querySelector('#segTarif button[data-val="avec"]').textContent = `Avec dila · ${state.prix1} Ar/kg`;
+    document.querySelector('#segTarif button[data-val="sans"]').textContent = `Sans dila · ${state.prix2} Ar/kg`;
+    document.querySelector('#segPaiement button[data-val="riz"]').textContent = `🌾 Riz · conv. ${state.prixRiz} Ar/kapoka`;
+  }
+  updateTarifLabels();
+
+  // ------------------------------------------------------------------
+  // Menu : export CSV / reset
+  // ------------------------------------------------------------------
+  function exportCSV(){
+    if (state.transactions.length === 0){
+      alert("Aucune transaction à exporter.");
+      return;
+    }
+    const rows = [["Heure","Client","Masse (kg)","Mode","Tarif","Montant payé (Ar)","Montant payé (kapoka)","Statut"]];
+    state.transactions.forEach(t => rows.push([
+      t.heure, t.client, t.masse.toFixed(1),
+      t.mode === "argent" ? "Argent" : "Riz",
+      t.tarif === "avec" ? "Avec dila" : "Sans dila",
+      t.mode === "argent" ? Math.round(t.montantAr) : "",
+      t.mode === "riz" ? t.vary.toFixed(2) : "",
+      t.paye ? "Payé" : "Non payé",
+    ]));
+    const csv = "\uFEFF" + rows.map(r => r.join(";")).join("\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const d = new Date();
+    a.href = url;
+    a.download = `decortiquerie_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  $("#menuExport").addEventListener("click", () => { exportCSV(); closeAllSheets(); });
+  $("#btnBilanExport").addEventListener("click", exportCSV);
+  $("#btnBilanClose").addEventListener("click", closeAllSheets);
+
+  $("#menuReset").addEventListener("click", () => {
+    if (state.transactions.length === 0) { closeAllSheets(); return; }
+    if (confirm("Effacer toutes les transactions de la session ?")){
+      state.transactions = [];
+      state.selectedId = null;
+      render();
+    }
+    closeAllSheets();
+  });
+
+  // ------------------------------------------------------------------
+  // Bilan
+  // ------------------------------------------------------------------
+  $("#btnBilan").addEventListener("click", openBilan);
+
+  function openBilan(){
+    const t = state.transactions;
+    const {masse, vola, vary, count} = totals();
+
+    const masseVola = t.filter(x => x.mode === "argent").reduce((s,x)=>s+x.masse, 0);
+    const masseVary = t.filter(x => x.mode === "riz").reduce((s,x)=>s+x.masse, 0);
+    const countVola = t.filter(x => x.mode === "argent").length;
+    const countVary = t.filter(x => x.mode === "riz").length;
+    const pctVola = masse > 0 ? Math.round((masseVola / masse) * 100) : 0;
+    const pctVary = masse > 0 ? 100 - pctVola : 0;
+    const clients = new Set(t.map(x => x.client).filter(c => c !== "—"));
+    const avg = count > 0 ? masse / count : 0;
+    const impayes = t.filter(x => !x.paye);
+    const valeurImpayee = impayes.reduce((s,x)=>s+x.montantAr, 0);
+
+    $("#bilanDate").textContent = todayLabel();
+    $("#bilanMasse").textContent = fmtKg(masse);
+    $("#bilanCount").textContent = count + (count > 1 ? " opérations" : " opération");
+
+    $("#bilanBarVola").style.width = (masse > 0 ? pctVola : 50) + "%";
+    $("#bilanBarVary").style.width = (masse > 0 ? pctVary : 50) + "%";
+    $("#bilanPctVola").textContent = pctVola + "%";
+    $("#bilanPctVary").textContent = pctVary + "%";
+
+    $("#bilanVola").textContent = fmtAr(vola);
+    $("#bilanVolaCount").textContent = countVola + (countVola > 1 ? " transactions" : " transaction");
+    $("#bilanVary").textContent = fmtKapoka(vary);
+    $("#bilanVaryCount").textContent = countVary + (countVary > 1 ? " transactions" : " transaction");
+
+    $("#bilanClients").textContent = clients.size;
+    $("#bilanAvg").textContent = fmtKg(avg);
+    $("#bilanRange").textContent = count > 0 ? `${t[0].heure} · ${t[t.length-1].heure}` : "—";
+    $("#bilanImpayeCount").textContent = impayes.length;
+    $("#bilanImpayeValeur").textContent = fmtAr(valeurImpayee);
+
+    openSheetByName("bilan");
+  }
+
+  // ------------------------------------------------------------------
+  // Rendu du carnet (ledger)
+  // ------------------------------------------------------------------
+  function totals(){
+    let masse=0, vola=0, vary=0;
+    state.transactions.forEach(t => {
+      masse += t.masse;
+      if (t.mode === "argent") vola += t.montantAr;
+      else vary += t.vary;
+    });
+    return {masse, vola, vary, count: state.transactions.length};
+  }
+
+  function render(){
+    const {masse, vola, vary, count} = totals();
+    $("#statCount").textContent = count;
+    $("#statMasse").textContent = fmtKg(masse);
+    $("#statVola").textContent = fmtAr(vola);
+    $("#statVary").textContent = fmtKapoka(vary);
+
+    ledgerEl.innerHTML = "";
+    const visibles = state.transactions.filter(t => {
+      if (state.filter === "paye") return t.paye;
+      if (state.filter === "impaye") return !t.paye;
+      return true;
+    });
+
+    if (state.transactions.length === 0){
+      emptyState.style.display = "";
+      emptyState.querySelector(".display").textContent = "Le carnet du jour est vide";
+      emptyState.querySelector("div:last-child").textContent = "Appuie sur le bouton doré pour enregistrer une première transaction.";
+      return;
+    }
+    if (visibles.length === 0){
+      emptyState.style.display = "";
+      emptyState.querySelector(".display").textContent = "Aucune transaction ici";
+      emptyState.querySelector("div:last-child").textContent = "Aucune opération ne correspond à ce filtre.";
+      return;
+    }
+    emptyState.style.display = "none";
+
+    // Le plus récent en haut
+    const ordered = [...visibles].reverse();
+    const card = document.createElement("div");
+    card.className = "ledger-card";
+
+    ordered.forEach(t => {
+      const row = document.createElement("div");
+      row.className = "ledger-row " + t.mode + (t.id === state.selectedId ? " selected" : "");
+      row.dataset.id = t.id;
+
+      const amountTxt = t.mode === "argent" ? fmtAr(t.montantAr) : fmtKapoka(t.vary);
+      const tagTxt = t.mode === "argent" ? "VOLA" : "VARY";
+      const statusTxt = t.paye ? "✅ Payé" : "⏳ Non payé";
+
+      row.innerHTML = `
+        <div class="ledger-left">
+          <span class="ledger-client">${escapeHtml(t.client)} · ${fmtKg(t.masse)}</span>
+          <span class="ledger-meta">${t.heure} · ${t.tarif === "avec" ? "avec dila" : "sans dila"}</span>
+        </div>
+        <div class="ledger-leader"></div>
+        <div class="ledger-right">
+          <span class="status-pill ${t.paye ? "paye" : "impaye"}" data-role="status">${statusTxt}</span>
+          <span class="tag-pill ${t.mode}">${tagTxt}</span>
+          <span class="ledger-amount mono">${amountTxt}</span>
+          <button class="del-btn" aria-label="Supprimer">✕</button>
+        </div>
+      `;
+
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("[data-role='status']")){
+          t.paye = !t.paye;
+          render();
+          return;
+        }
+        if (e.target.closest(".del-btn")){
+          state.transactions = state.transactions.filter(x => x.id !== t.id);
+          state.selectedId = null;
+          render();
+          return;
+        }
+        state.selectedId = (state.selectedId === t.id) ? null : t.id;
+        render();
+      });
+
+      card.appendChild(row);
+    });
+
+    ledgerEl.appendChild(card);
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  render();
+
+  // ------------------------------------------------------------------
+  // Enregistrement du service worker (installation PWA)
+  // ------------------------------------------------------------------
+  if ("serviceWorker" in navigator){
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("service-worker.js").catch(() => {
+        /* échoue silencieusement si ouvert en file:// ou hors ligne */
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
